@@ -1,13 +1,6 @@
 name: Places Pathé — séance 59574
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - monitor.mjs
-      - package.json
-      - package-lock.json
-      - .github/workflows/pathe.yml
 permissions:
   contents: read
 concurrency:
