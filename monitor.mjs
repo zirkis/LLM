@@ -25,12 +25,24 @@ async function main() {
   }
   const { chromium } = await import('playwright');
   let browser;
+  let page;
+  const diagnostics = [];
   try {
     browser = await chromium.launch();
-    const page = await browser.newPage({ locale: 'fr-FR' });
-    await page.goto(BOOKING_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    page = await browser.newPage({ locale: 'fr-FR' });
+    page.on('pageerror', error => diagnostics.push({type: 'javascript', message: error.message.slice(0, 300)}));
+    page.on('requestfailed', request => diagnostics.push({type: 'network', path: new URL(request.url()).pathname, error: request.failure()?.errorText}));
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.hostname === 's.pathe.fr' && (response.status() >= 400 || /\/seating$|\/jwt\/token$/.test(url.pathname))) {
+        diagnostics.push({type: 'http', path: url.pathname, status: response.status(), challenge: response.headers()['www-authenticate'] || null});
+      }
+    });
+    const navigation = await page.goto(BOOKING_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    diagnostics.push({type: 'navigation', status: navigation?.status()});
+    if (navigation && navigation.status() >= 400) throw new Error('La page de réservation renvoie HTTP '+navigation.status());
     const heading = page.getByRole('heading', { name: /^\d+\s+places?\s+libres?$/i });
-    await heading.waitFor({ state: 'visible', timeout: 90000 });
+    await heading.waitFor({ state: 'visible', timeout: 60000 });
     const freeSeats = parseFreeSeats(await heading.innerText());
     const timestamp = new Date().toISOString();
     if (freeSeats !== EXPECTED) {
@@ -41,6 +53,11 @@ async function main() {
       report(`Compteur confirmé : ${freeSeats} places libres. Aucun changement. Contrôle : ${timestamp}.`);
     }
   } catch (error) {
+    if (page) {
+      try {
+        report('Diagnostic : '+JSON.stringify({title: await page.title(), visibleText: (await page.locator('body').innerText({timeout: 3000})).slice(0, 1800), requests: diagnostics.slice(-20)}));
+      } catch { report('Diagnostic réseau : '+JSON.stringify(diagnostics.slice(-20))); }
+    }
     report(`SURVEILLANCE INDISPONIBLE — impossible de lire le compteur. Une erreur de lecture ne signifie pas que les places ont changé.\n\n${error.message}`);
     console.error('::error title=Lecture Pathé impossible::Compteur non confirmé. Voir le résumé du contrôle.');
     process.exitCode = 2;
