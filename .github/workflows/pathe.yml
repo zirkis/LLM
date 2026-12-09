@@ -25,4 +25,4 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Lire le nombre de places libres
-        run: npm run check
+        run: xvfb-run -a npm run check

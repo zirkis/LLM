@@ -28,7 +28,7 @@ async function main() {
   let page;
   const diagnostics = [];
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ headless: false });
     page = await browser.newPage({ locale: 'fr-FR' });
     page.on('pageerror', error => diagnostics.push({type: 'javascript', message: error.message.slice(0, 300)}));
     page.on('requestfailed', request => diagnostics.push({type: 'network', path: new URL(request.url()).pathname, error: request.failure()?.errorText}));
