@@ -1,0 +1,28 @@
+name: Places Pathé — séance 59574
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - monitor.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/pathe.yml
+permissions:
+  contents: read
+concurrency:
+  group: pathe-seating-59574
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Lire le nombre de places libres
+        run: npm run check
